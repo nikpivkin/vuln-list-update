@@ -1,0 +1,51 @@
+name: Test Azure Linux CSAF VEX
+on:
+  push:
+    branches:
+      - test/azure-csaf-vex
+
+jobs:
+  update:
+    name: Update azure-csaf-vex
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    env:
+      VULN_LIST_DIR: "vuln-list"
+      DATA_BRANCH: "test/azure-csaf-vex-data"
+    steps:
+      - name: Check out code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Check out data branch
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ env.DATA_BRANCH }}
+          path: ${{ env.VULN_LIST_DIR }}
+          persist-credentials: false
+
+      - name: Compile vuln-list-update
+        run: go build -o vuln-list-update .
+
+      - name: Azure Linux CSAF VEX
+        run: ./vuln-list-update -vuln-list-dir "$VULN_LIST_DIR" -target azure-csaf-vex
+
+      - name: Commit and push
+        working-directory: ${{ env.VULN_LIST_DIR }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.email "action@github.com"
+          git config user.name "GitHub Action"
+          git add .
+          git diff --cached --quiet && exit 0
+          git commit -m "Azure Linux CSAF VEX"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${DATA_BRANCH}"
